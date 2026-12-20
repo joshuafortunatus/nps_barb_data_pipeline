@@ -10,6 +10,9 @@ from google.oauth2 import service_account
 NPS_KEY = os.environ['NPS_KEY']
 PROJECT_ID = os.environ['PROJECT_ID']
 DATASET_ID = os.environ['DATASET_ID']
+# Set on production runs: after loading a table, delete its dev-dataset copy
+# (left by a PR run) so dbt dev reads production again.
+DEV_DATASET_ID = os.environ.get('DEV_DATASET_ID') or None
 BASE_URL = "https://developer.nps.gov/api/v1"
 
 # Expected minimum counts (80% threshold for safety) - DAILY/ACTIVE endpoints
@@ -178,6 +181,11 @@ def load_to_bigquery(data, table_name):
     job.result()
     
     print(f"Loaded {len(processed_data)} rows to {table_id}")
+
+    if DEV_DATASET_ID and DEV_DATASET_ID != DATASET_ID:
+        dev_table_id = f"{PROJECT_ID}.{DEV_DATASET_ID}.{table_name}"
+        client.delete_table(dev_table_id, not_found_ok=True)
+        print(f"Removed dev copy {dev_table_id} (if any)")
 
 def main():
     """Main execution function - DAILY active data"""
