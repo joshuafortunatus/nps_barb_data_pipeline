@@ -5,6 +5,14 @@ on:
     - cron: '0 8 * * *'
   workflow_dispatch:
 
+  # PRs that change this fetch load into the dev dataset (never production),
+  # so dbt can build against the branch's raw tables before merge.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/fetch_nps_data__daily.py'
+      - '.github/workflows/nps_pipeline__daily.yml'
+
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -27,7 +35,10 @@ jobs:
         env:
           NPS_KEY: ${{ secrets.NPS_KEY }}
           PROJECT_ID: ${{ secrets.PROJECT_ID }}
-          DATASET_ID: ${{ secrets.DATASET_ID }}
+          # PRs load into the dev dataset. Production runs load the real
+          # dataset and then delete any dev copy of each table they load.
+          DATASET_ID: ${{ github.event_name == 'pull_request' && 'all_data_dev' || secrets.DATASET_ID }}
+          DEV_DATASET_ID: ${{ github.event_name != 'pull_request' && 'all_data_dev' || '' }}
           GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
           GET_NATIONAL_PARKS_QUERY: ${{ secrets.GET_NATIONAL_PARKS_QUERY }}
         run: python scripts/fetch_nps_data__daily.py
