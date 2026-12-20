@@ -141,6 +141,36 @@ def fetch_alerts():
     print(f"Total alerts: {len(all_data)}")
     return all_data
 
+def fetch_road_events():
+    """Fetch road events (closures, construction, incidents).
+
+    /roadevents returns a single GeoJSON FeatureCollection (WZDx format) for
+    every NPS unit, unpaginated, with no park code on each event. Parks are
+    matched to events downstream by location. Each feature is flattened to its
+    properties plus the geometry as a JSON string, since BigQuery can't
+    autodetect nested coordinate arrays.
+    """
+    print(f"\n=== Fetching road events ===")
+
+    headers = {"X-Api-Key": NPS_KEY}
+    data = fetch_with_retry(f"{BASE_URL}/roadevents", headers)
+
+    if data is None:
+        print("Failed to fetch road events after retries")
+        return []
+
+    records = []
+    for feature in data.get('features', []):
+        record = dict(feature.get('properties') or {})
+        geometry = feature.get('geometry')
+        if geometry:
+            record['geometry_type'] = geometry.get('type')
+            record['geometry_json'] = json.dumps(geometry)
+        records.append(record)
+
+    print(f"Total road events: {len(records)}")
+    return records
+
 def load_to_bigquery(data, table_name):
     """Load JSON data to BigQuery table with safety check"""
     if not data:
@@ -201,6 +231,10 @@ def main():
     # Fetch and load alerts
     alerts_data = fetch_alerts()
     load_to_bigquery(alerts_data, 'nps__src_alerts')
+    
+    # Fetch and load road events
+    road_events_data = fetch_road_events()
+    load_to_bigquery(road_events_data, 'nps__src_road_events')
     
     print("\n=== DAILY data fetch complete ===")
 

@@ -25,6 +25,10 @@ EXPECTED_COUNTS = {
     'nps__src_places': 5378,
     'nps__src_campgrounds': 664,
     'nps__src_park_boundaries': 62,
+    'nps__src_fees_passes': 63,
+    'nps__src_webcams': 187,
+    'nps__src_parking_lots': 195,
+    'nps__src_gallery_assets': 63702,
 }
 
 # Set up BigQuery client
@@ -49,6 +53,21 @@ ENDPOINTS = {
     'thingstodo': '/thingstodo',
     'places': '/places',
     'campgrounds': '/campgrounds',
+    'fees_passes': '/feespasses',
+    'webcams': '/webcams',
+    'parking_lots': '/parkinglots',
+    'gallery_assets': '/multimedia/galleries/assets',
+}
+
+# Endpoints fetched only for the national parks (parkCode filter) instead of
+# every NPS unit. Gallery assets alone are ~208k records unfiltered.
+PARK_FILTERED_ENDPOINTS = {'places', 'fees_passes', 'webcams', 'parking_lots', 'gallery_assets'}
+
+# Page size per endpoint (default 50). Gallery assets is ~64k records for the
+# national parks, so bigger pages keep the request count well under the
+# NPS rate limit (1,000/hour).
+PAGE_SIZES = {
+    'gallery_assets': 500,
 }
 
 # Park-specific endpoints
@@ -101,13 +120,13 @@ def fetch_endpoint_data(endpoint_name, endpoint_path, park_codes):
     
     all_data = []
     start = 0
-    limit = 50
+    limit = PAGE_SIZES.get(endpoint_name, 50)
     
     park_codes_param = ','.join(park_codes)
     headers = {"X-Api-Key": NPS_KEY}
     
     while True:
-        if endpoint_name == 'places':
+        if endpoint_name in PARK_FILTERED_ENDPOINTS:
             url = f"{BASE_URL}{endpoint_path}?parkCode={park_codes_param}&start={start}&limit={limit}"
         else:
             url = f"{BASE_URL}{endpoint_path}?start={start}&limit={limit}"
