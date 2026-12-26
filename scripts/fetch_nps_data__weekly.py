@@ -27,7 +27,6 @@ EXPECTED_COUNTS = {
     'nps__src_park_boundaries': 62,
     'nps__src_fees_passes': 63,
     'nps__src_webcams': 187,
-    'nps__src_parking_lots': 195,
     'nps__src_gallery_assets': 63702,
 }
 
@@ -55,13 +54,13 @@ ENDPOINTS = {
     'campgrounds': '/campgrounds',
     'fees_passes': '/feespasses',
     'webcams': '/webcams',
-    'parking_lots': '/parkinglots',
     'gallery_assets': '/multimedia/galleries/assets',
 }
 
 # Endpoints fetched only for the national parks (parkCode filter) instead of
 # every NPS unit. Gallery assets alone are ~208k records unfiltered.
-PARK_FILTERED_ENDPOINTS = {'places', 'fees_passes', 'webcams', 'parking_lots', 'gallery_assets'}
+# (Parking lots are fetched daily, in fetch_nps_data__daily.py.)
+PARK_FILTERED_ENDPOINTS = {'places', 'fees_passes', 'webcams', 'gallery_assets'}
 
 # Page size per endpoint (default 50). Gallery assets is ~64k records for the
 # national parks, so bigger pages keep the request count well under the

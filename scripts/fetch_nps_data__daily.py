@@ -19,6 +19,7 @@ BASE_URL = "https://developer.nps.gov/api/v1"
 EXPECTED_COUNTS = {
     'nps__src_events': 10,   # Lower threshold since events fluctuate
     'nps__src_alerts': 100,  # Alerts fluctuate based on conditions
+    'nps__src_parking_lots': 195,
 }
 
 # Set up BigQuery client
@@ -141,6 +142,44 @@ def fetch_alerts():
     print(f"Total alerts: {len(all_data)}")
     return all_data
 
+def fetch_parking_lots(park_codes):
+    """Fetch parking lots for the national parks.
+
+    Daily rather than weekly so capacity, fees and hours stay current. The
+    occupancy snapshot (liveStatus) is still only as fresh as this run.
+    """
+    print(f"\n=== Fetching parking lots ===")
+
+    all_data = []
+    start = 0
+    limit = 50
+
+    park_codes_param = ','.join(park_codes)
+    headers = {"X-Api-Key": NPS_KEY}
+
+    while True:
+        url = f"{BASE_URL}/parkinglots?parkCode={park_codes_param}&start={start}&limit={limit}"
+
+        data = fetch_with_retry(url, headers)
+
+        if data is None:
+            print(f"Failed to fetch parking lots after retries, stopping pagination")
+            break
+
+        items = data.get('data', [])
+
+        if not items:
+            break
+
+        all_data.extend(items)
+        print(f"Fetched {len(all_data)} parking lots so far...")
+
+        start += limit
+        time.sleep(0.5)
+
+    print(f"Total parking lots: {len(all_data)}")
+    return all_data
+
 def fetch_road_events():
     """Fetch road events (closures, construction, incidents).
 
@@ -235,6 +274,10 @@ def main():
     # Fetch and load road events
     road_events_data = fetch_road_events()
     load_to_bigquery(road_events_data, 'nps__src_road_events')
+
+    # Fetch and load parking lots
+    parking_lots_data = fetch_parking_lots(park_codes)
+    load_to_bigquery(parking_lots_data, 'nps__src_parking_lots')
     
     print("\n=== DAILY data fetch complete ===")
 
